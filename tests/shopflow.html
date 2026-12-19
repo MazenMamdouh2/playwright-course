@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ShopFlow</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 20px auto; padding: 0 16px; }
+    nav a { margin-right: 12px; }
+    ul { padding: 0; }
+    li { list-style: none; margin: 8px 0; padding: 8px; border: 1px solid #ccc; }
+    .btn { display: inline-block; padding: 6px 10px; background: #06c; color: #fff; cursor: pointer; }
+    #toast { position: fixed; top: 12px; right: 12px; background: #222; color: #fff; padding: 8px 14px; }
+    /* الزرار بيتحرك لمدة ثانية بعد تحميل الصفحة: Playwright بيستنى لحد ما يثبت (stable) */
+    .flash { animation: slide 1s ease-out; }
+    @keyframes slide { from { transform: translateX(-150px); } to { transform: translateX(0); } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ShopFlow</h1>
+    <nav aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#orders">Orders</a>
+      <a href="#cart" id="cartLink">Cart (0)</a>
+    </nav>
+  </header>
+
+  <main>
+    <section aria-labelledby="products-h">
+      <h2 id="products-h">Featured products</h2>
+
+      <label for="q">Search products</label>
+      <input id="q" type="search">
+
+      <label for="sort">Sort by</label>
+      <select id="sort"><!-- للتدريب فقط: مش بيرتب فعلياً -->
+        <option>Price: low to high</option>
+        <option>Price: high to low</option>
+      </select>
+
+      <label><input id="stock" type="checkbox"> In stock only</label>
+
+      <ul id="products" aria-label="Products">
+        <li data-instock="true">
+          <h3>Wireless Headphones</h3>
+          <p>$59</p>
+          <button data-add="Wireless Headphones">Add to cart</button>
+          <button class="wish" aria-pressed="false">Add to wishlist</button>
+        </li>
+        <li data-instock="true">
+          <h3>Mechanical Keyboard</h3>
+          <p>$89</p>
+          <button data-add="Mechanical Keyboard">Add to cart</button>
+          <button class="wish" aria-pressed="false">Add to wishlist</button>
+        </li>
+        <li data-instock="false">
+          <h3>USB-C Cable</h3>
+          <p>$9 (out of stock)</p>
+          <button data-add="USB-C Cable" disabled>Add to cart</button>
+          <button class="wish" aria-pressed="false">Add to wishlist</button>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="cart-h">
+      <h2 id="cart-h">Shopping Cart</h2>
+      <ul id="cartItems"></ul>
+      <button id="checkout" disabled>Checkout</button>
+      <!-- فخ: ده div مش button حقيقي -->
+      <div class="btn" onclick="alert('Buy now clicked')">Buy now</div>
+      <p role="status" id="status"></p>
+    </section>
+
+    <!-- جديد: عناصر بطيئة لتمارين الـ auto-waiting -->
+    <section aria-labelledby="extras-h">
+      <h2 id="extras-h">Extras</h2>
+
+      <!-- بيتحرك أول ثانية -->
+      <button id="flash" class="flash">Flash sale</button>
+
+      <!-- disabled لمدة 1.5 ثانية بعد تحميل الصفحة -->
+      <button id="coupon" disabled>Apply coupon</button>
+      <p id="couponMsg"></p>
+
+      <!-- بيحمّل 3 توصيات بعد 1.5 ثانية من الضغط -->
+      <button id="loadRec">Load recommendations</button>
+      <p id="recStatus"></p>
+      <ul id="recs" aria-label="Recommendations"></ul>
+    </section>
+  </main>
+
+  <!-- Toast: بيظهر بعد Add to cart أو Flash sale وبيختفي بعد ثانيتين -->
+  <div id="toast" role="alert" hidden></div>
+
+  <dialog id="dlg" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle">Confirm order</h2>
+    <p>Do you want to place this order?</p>
+    <button id="cancel">Cancel</button>
+    <button id="confirm">Confirm</button>
+  </dialog>
+
+  <footer>
+    <a href="#orders">Orders</a>
+  </footer>
+
+  <script>
+    const cart = [];
+    const cartLink = document.getElementById('cartLink');
+    const cartItems = document.getElementById('cartItems');
+    const checkout = document.getElementById('checkout');
+    const dlg = document.getElementById('dlg');
+    const status = document.getElementById('status');
+    const toast = document.getElementById('toast');
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
+    }
+
+    function renderCart() {
+      cartLink.textContent = `Cart (${cart.length})`;
+      cartItems.innerHTML = cart.map(n => `<li>${n}</li>`).join('');
+      checkout.disabled = cart.length === 0;
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('q').value.toLowerCase();
+      const inStockOnly = document.getElementById('stock').checked;
+      document.querySelectorAll('#products li').forEach(li => {
+        const matchesText = li.textContent.toLowerCase().includes(q);
+        const matchesStock = !inStockOnly || li.dataset.instock === 'true';
+        li.hidden = !(matchesText && matchesStock);
+      });
+    }
+
+    document.querySelectorAll('[data-add]').forEach(b =>
+      b.addEventListener('click', () => {
+        cart.push(b.dataset.add);
+        renderCart();
+        showToast('Added to cart');
+      }));
+
+    document.querySelectorAll('.wish').forEach(b =>
+      b.addEventListener('click', () =>
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')));
+
+    document.getElementById('q').addEventListener('input', applyFilters);
+    document.getElementById('stock').addEventListener('change', applyFilters);
+
+    checkout.addEventListener('click', () => dlg.showModal());
+    document.getElementById('cancel').addEventListener('click', () => dlg.close());
+    document.getElementById('confirm').addEventListener('click', () => {
+      dlg.close();
+      cart.length = 0;
+      renderCart();
+      status.textContent = 'Order placed successfully';
+    });
+
+    // ---- Extras ----
+    document.getElementById('flash').addEventListener('click', () => showToast('Flash sale joined'));
+
+    const coupon = document.getElementById('coupon');
+    setTimeout(() => { coupon.disabled = false; }, 1500);
+    coupon.addEventListener('click', () => {
+      document.getElementById('couponMsg').textContent = 'Coupon SAVE10 applied';
+    });
+
+    document.getElementById('loadRec').addEventListener('click', () => {
+      const recStatus = document.getElementById('recStatus');
+      const recs = document.getElementById('recs');
+      recStatus.textContent = 'Loading recommendations...';
+      setTimeout(() => {
+        recs.innerHTML = ['Laptop Stand', 'Webcam', 'Desk Mat']
+          .map(n => `<li><h4>${n}</h4></li>`).join('');
+        recStatus.textContent = '';
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
