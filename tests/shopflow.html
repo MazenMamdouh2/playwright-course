@@ -163,7 +163,7 @@
     document.getElementById('flash').addEventListener('click', () => showToast('Flash sale joined'));
 
     const coupon = document.getElementById('coupon');
-    setTimeout(() => { coupon.disabled = false; }, 1500);
+    setTimeout(() => { coupon.disabled = false; }, 8000);
     coupon.addEventListener('click', () => {
       document.getElementById('couponMsg').textContent = 'Coupon SAVE10 applied';
     });
@@ -176,7 +176,7 @@
         recs.innerHTML = ['Laptop Stand', 'Webcam', 'Desk Mat']
           .map(n => `<li><h4>${n}</h4></li>`).join('');
         recStatus.textContent = '';
-      }, 1500);
+      }, 8000);
     });
   </script>
 </body>
